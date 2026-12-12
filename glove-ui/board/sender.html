@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>表达页 · 无声沟通板</title>
+  <link rel="stylesheet" href="/board.css">
+  <script type="module" src="/sender.js"></script>
+</head>
+<body>
+<main>
+  <header class="mast">
+    <div class="brand"><i class="book" aria-hidden="true"></i><h1>无声沟通板</h1></div>
+    <a href="/receive" target="_blank" rel="noopener">打开接收页提问 ↗</a>
+  </header>
+  <div class="spread">
+    <section class="hand-panel" aria-label="手部模型与模拟回放">
+      <iframe id="hand-model" title="可旋转的三维手部模型" src="/hand-model?view=hand"></iframe>
+      <details id="simulation">
+        <summary>模拟手势回放</summary>
+        <p class="hint">食指轻弯移动高亮，大拇指轻弯选中当前项。</p>
+        <label for="clip">五指片段</label>
+        <div class="clip-controls">
+          <select id="clip" disabled></select>
+          <button id="play-clip" type="button" disabled>回放片段</button>
+        </div>
+        <p id="finger-values" class="hint"></p>
+        <p id="clip-result" role="status"></p>
+        <section id="frame-log" aria-labelledby="frame-title" hidden>
+          <h3 id="frame-title"></h3>
+          <figure class="bend-chart">
+            <figcaption>五指弯曲量（0–100%）</figcaption>
+            <svg viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true">
+              <defs><clipPath id="played-range"><rect id="played-width" x="0" y="0" width="0" height="100"/></clipPath></defs>
+              <g id="bend-lines" clip-path="url(#played-range)"></g>
+            </svg>
+            <div class="time-range"><span>0 ms</span><span id="clip-end"></span></div>
+          </figure>
+          <div class="frame-scroll" tabindex="0" role="region" aria-label="逐帧数据，可滚动">
+            <table aria-labelledby="frame-title">
+              <thead><tr>
+                <th scope="col">帧号</th><th scope="col">时间 (ms)</th>
+                <th scope="col" data-finger>拇指</th><th scope="col" data-finger>食指</th>
+                <th scope="col" data-finger>中指</th><th scope="col" data-finger>无名指</th><th scope="col" data-finger>小指</th>
+                <th scope="col">输入</th>
+              </tr></thead>
+              <tbody id="frame-rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </details>
+      <details id="scene-panel">
+        <summary>AI 场景短句</summary>
+        <form id="scene-form">
+          <label for="scene-input">你们在做什么？</label>
+          <input id="scene-input" required maxlength="120" placeholder="例如：一起看书，我想要靠窗那本书">
+          <button id="generate" type="submit">生成候选</button>
+        </form>
+        <fieldset id="preview-phrases" hidden>
+          <legend>勾选想保留的短句</legend><div id="suggestions"></div>
+          <button id="save-phrases" type="button" disabled>保存到场景词表</button>
+        </fieldset>
+        <label for="active-scene">组句使用的词表</label>
+        <select id="active-scene" disabled><option value="">基础词表</option></select>
+        <p id="scene-status" role="status"></p>
+      </details>
+    </section>
+    <div class="expression">
+      <p id="question-notice" role="status" hidden></p>
+      <section class="sheet" aria-label="表达页">
+        <div class="ribbon">表达页</div>
+        <div class="compose" aria-live="polite" aria-atomic="true">
+          <p id="trail" class="trail"></p>
+          <h2 id="prompt">正在打开词表…</h2>
+          <ol id="choices" class="choices" aria-label="可选项"></ol>
+          <p id="reply-memory" class="hint" hidden></p>
+        </div>
+        <div class="controls">
+          <p class="hint">食指轻弯移动高亮，大拇指轻弯选中当前项。</p>
+          <div class="switches">
+            <button id="next" type="button" disabled><span aria-hidden="true">→</span> 下一个</button>
+            <button id="select" class="primary" type="button" disabled><span aria-hidden="true">✓</span> 选中</button>
+          </div>
+        </div>
+      </section>
+      <aside class="records" aria-labelledby="history-title">
+        <h2 id="history-title">我的消息</h2>
+        <p id="connection" class="notice" role="status"></p>
+        <div id="messages" aria-live="polite"></div>
+      </aside>
+    </div>
+  </div>
+</main>
+</body>
+</html>

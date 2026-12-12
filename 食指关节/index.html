@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>智能手套实验 · 食指弯曲测试</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: system-ui, "Microsoft YaHei", sans-serif;
+      color: #183b48;
+      background: #edf3f5;
+    }
+    main {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 24px;
+      background: white;
+      border: 1px solid #ccdce0;
+      border-radius: 16px;
+    }
+    h1 { margin: 0 0 20px; font-size: 1.5rem; }
+    figure { margin: 0 0 24px; }
+    .scene {
+      height: 220px;
+      display: grid;
+      place-items: center;
+      perspective: 450px;
+      border-radius: 10px;
+      background: #f1f6f7;
+    }
+    .finger-base {
+      position: relative;
+      width: 32px;
+      height: 76px;
+      margin-top: 60px;
+      border-radius: 8px 8px 14px 14px;
+      background: #307889;
+      transform: rotateY(-35deg);
+      transform-style: preserve-3d;
+    }
+    #finger-tip {
+      position: absolute;
+      bottom: 100%;
+      width: 100%;
+      height: 62px;
+      border-radius: 16px 16px 6px 6px;
+      background: #df873d;
+      transform-origin: center bottom;
+    }
+    figcaption { margin-top: 8px; font-size: 0.875rem; color: #48626b; }
+    .controls { display: flex; align-items: baseline; justify-content: space-between; }
+    output { font-variant-numeric: tabular-nums; font-weight: bold; }
+    input[type="range"] { width: 100%; margin: 12px 0 0; accent-color: #307889; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>食指弯曲测试</h1>
+    <figure>
+      <div class="scene" aria-hidden="true">
+        <div class="finger-base"><div id="finger-tip"></div></div>
+      </div>
+      <figcaption>蓝色指节固定，橙色指节绕连接处弯曲。</figcaption>
+    </figure>
+    <div class="controls">
+      <label for="finger">弯曲程度</label>
+      <output id="reading" for="finger">0% · 0°</output>
+    </div>
+    <input id="finger" type="range" min="0" max="100" value="0">
+  </main>
+
+  <script>
+    const finger = document.getElementById("finger");
+    const reading = document.getElementById("reading");
+    const tip = document.getElementById("finger-tip");
+
+    function setIndexBend(percent) {
+      const angle = percent * 90 / 100;
+      reading.textContent = `${percent}% · ${angle}°`;
+      tip.style.transform = `rotateX(${angle}deg)`;
+    }
+
+    finger.addEventListener("input", () => setIndexBend(Number(finger.value)));
+    setIndexBend(Number(finger.value));
+  </script>
+</body>
+</html>

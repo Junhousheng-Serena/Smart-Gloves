@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>接收页 · 无声沟通板</title>
+  <link rel="stylesheet" href="/board.css">
+  <script type="module" src="/receiver.js"></script>
+</head>
+<body>
+<main>
+  <header class="mast">
+    <div class="brand"><i class="book" aria-hidden="true"></i><h1>无声沟通板</h1></div>
+    <a href="/" target="_blank" rel="noopener">打开表达页 ↗</a>
+  </header>
+  <section class="ask-panel" aria-labelledby="ask-title">
+    <form id="ask-form">
+      <div class="ask-heading">
+        <h2 id="ask-title">想问对方什么？</h2>
+        <button type="button" id="new-conversation" hidden title="停止引用之前的问答，保留本地消息">新对话</button>
+      </div>
+      <details id="memory" hidden>
+        <summary id="memory-summary"></summary>
+        <ol id="memory-turns" aria-label="本次对话的记忆，按时间排列"></ol>
+      </details>
+      <div class="examples" aria-label="填入示例问题">
+        <button type="button" data-question="你想要靠窗那本书，还是靠门那本？">选哪本书</button>
+        <button type="button" data-question="想喝温水、凉水，还是先不喝？">想喝什么</button>
+        <button type="button" data-question="灯光要调亮一点、调暗一点，还是保持现在这样？">调节灯光</button>
+      </div>
+      <label for="question-text" class="sr-only">发给对方的问题</label>
+      <input id="question-text" maxlength="120" required placeholder="输入一个问题，或选上面的例子">
+      <div class="ask-actions">
+        <div class="ask-settings">
+          <div class="ask-toggles">
+            <label><input id="use-ai" type="checkbox" checked> 用 DeepSeek 生成回答</label>
+            <label><input id="remember" type="checkbox" checked> 多轮记忆</label>
+          </div>
+          <p id="memory-hint" aria-live="polite"></p>
+        </div>
+        <button class="primary" id="ask" type="submit" aria-describedby="memory-hint" disabled>发给对方</button>
+      </div>
+    </form>
+    <div id="waiting" hidden>
+      <p class="question-label">已发给对方</p>
+      <h2 id="outgoing-question"></h2>
+      <div class="ask-actions">
+        <p id="waiting-status" role="status"></p>
+        <button type="button" id="withdraw">撤回提问</button>
+      </div>
+    </div>
+    <p class="notice" id="ask-error" role="alert"></p>
+  </section>
+  <section class="sheet inbox" aria-labelledby="inbox-title">
+    <div class="ribbon">接收页</div>
+    <h2 id="inbox-title">收到的回答和请求</h2>
+    <p id="connection" class="notice" role="status"></p>
+    <p id="receipt-error" class="notice" role="alert"></p>
+    <div id="messages" aria-live="polite"></div>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>智能手套 · 五指姿态实验台</title>
+  <script>
+    const handOnly = new URLSearchParams(location.search).get("view") === "hand";
+    if (handOnly) document.documentElement.classList.add("hand-only");
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #173339;
+      --muted: #526b6d;
+      --line: #cbd9d7;
+      --teal: #146961;
+      font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+      color: var(--ink);
+      background: #eff4f2;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    main { width: min(1180px, 100%); margin: auto; padding: clamp(16px, 4vw, 48px); }
+    header, .tools, .row, .channel { display: flex; align-items: center; }
+    header { justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(1.6rem, 3.6vw, 2.7rem); letter-spacing: -.04em; }
+    h2 { font-size: 1.12rem; }
+    .source { color: var(--muted); font-size: .9rem; white-space: nowrap; }
+    .source b { color: var(--teal); }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 18px; align-items: stretch; }
+    .viewer, .panel { border-radius: 18px; overflow: hidden; }
+    .viewer { display: flex; flex-direction: column; position: relative; color: #e6f3f1; background: #193a42; }
+    .tools { justify-content: space-between; gap: 8px; padding: 18px 22px 0; }
+    button { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 13px; cursor: pointer; }
+    button:hover { border-color: #3a827a; }
+    button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
+    button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 3px solid #eab45d; outline-offset: 2px; }
+    .viewer button { background: transparent; color: #d7e9e7; border-color: #557279; font-size: .9rem; }
+    .stage {
+      flex: 1; position: relative; min-height: clamp(350px, 44vw, 510px); overflow: hidden;
+      background: radial-gradient(ellipse at 52% 48%, #345a62 0%, transparent 68%);
+    }
+    .stage::before {
+      content: ""; position: absolute; inset: 10px 0 0; pointer-events: none; opacity: .24;
+      background-image: linear-gradient(#648389 1px, transparent 1px), linear-gradient(90deg, #648389 1px, transparent 1px);
+      background-size: 32px 32px; mask-image: radial-gradient(ellipse, #000, transparent 77%);
+    }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    .foot { padding: 0 22px 18px; color: #c0d5d5; font-size: .875rem; }
+    .panel { padding: clamp(18px, 2.4vw, 28px); background: #fff; border: 1px solid var(--line); }
+    .row { gap: 8px; flex-wrap: wrap; }
+    .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .hint, #state { font-size: .875rem; color: var(--muted); }
+    .playback { margin-bottom: 10px; }
+    .presets { padding-bottom: 20px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+    #toggle { margin-left: auto; }
+    .channel { display: grid; grid-template-columns: 3.4em minmax(50px, 1fr) 3.3em; gap: 8px; padding: 9px 0; }
+    .channel output { text-align: right; font: 500 .95rem Consolas, monospace; color: var(--teal); }
+    input[type="range"] { width: 100%; margin: 0; accent-color: var(--teal); cursor: pointer; }
+    .channels-note { margin-top: 12px; color: var(--muted); font-size: .875rem; line-height: 1.6; }
+    @media (max-width: 730px) {
+      .layout { grid-template-columns: 1fr; }
+      .stage { min-height: clamp(280px, 65vw, 390px); }
+      header { margin-bottom: 16px; }
+    }
+    .hand-only, .hand-only body, .hand-only main, .hand-only .layout, .hand-only .viewer { height: 100%; }
+    .hand-only main { width: 100%; padding: 0; }
+    .hand-only .layout { display: block; }
+    .hand-only header, .hand-only .panel { display: none; }
+    .hand-only .viewer { border-radius: 0; }
+    .hand-only .stage { min-height: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <header><h1>五指姿态实验台</h1><span class="source">数据源 · <b id="source-label">模拟</b></span></header>
+    <div class="layout">
+      <section class="viewer" aria-labelledby="model-title">
+        <div class="tools"><h2 id="model-title">手部模型</h2><button id="reset-view">视角归位</button></div>
+        <div class="stage"><canvas id="hand" tabindex="0" aria-label="三维手掌与五指，拖动或使用方向键旋转视角">请用支持 Canvas 的浏览器打开。</canvas></div>
+        <p class="foot">拖动旋转视角 · 方向键微调</p>
+      </section>
+      <section class="panel" aria-label="模拟控制">
+        <div class="section-head"><h2>模拟动作</h2><span id="state" role="status"></span></div>
+        <div class="row playback">
+          <button data-pattern="cycle">张合循环</button>
+          <button data-pattern="wave">依次屈指</button>
+        </div>
+        <div class="row presets">
+          <span id="record-position" class="hint" hidden></span>
+          <button data-pose="0">张手</button><button data-pose="100">握拳</button>
+          <button id="toggle">暂停</button>
+        </div>
+        <div class="section-head"><h2>五指弯曲量</h2><span class="hint">0–100%</span></div>
+        <div id="channels"></div>
+        <p class="channels-note">拖动任一滑块即可接管姿态。0% 为伸直，100% 为完全弯曲。</p>
+      </section>
+    </div>
+  </main>
+  <!-- recorded-clip -->
+  <script>
+
+    // 模型以 +Y 为指尖方向，+Z 为掌心朝向；每根手指共享一个 0–100 的弯曲量。
+    const DEG = Math.PI / 180;
+    const RADIAL_STEPS = 12;
+    const shell = [157, 203, 200];
+    const palmColor = [125, 181, 182];
+    const jointColor = [60, 99, 106];
+    const cuffColor = [65, 104, 113];
+    const copper = [210, 149, 86];
+    const add = (a, b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+    const scale = (v, k) => [v[0]*k, v[1]*k, v[2]*k];
+    const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    const unit = v => scale(v, 1 / (Math.hypot(...v) || 1));
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+    // 截面沿一条骨段排列成网格。宽、厚、长度分别可调，便于改变手型。
+    const ringCache = new Map();
+    function ringShape(steps, power) {
+      const key = steps + "/" + power;
+      if (!ringCache.has(key)) {
+        const signedPower = x => Math.sign(x) * Math.pow(Math.abs(x), power);
+        ringCache.set(key, Array.from({length: steps}, (_, j) => {
+          const angle = (j + 0.5) * 2 * Math.PI / steps;
+          return [signedPower(Math.cos(angle)), signedPower(Math.sin(angle))];
+        }));
+      }
+      return ringCache.get(key);
+    }
+
+    function addLoft(mesh, origin, direction, widthAxis, profile, color, power=0.86, steps=RADIAL_STEPS) {
+      const thickAxis = cross(widthAxis, direction);
+      const shape = ringShape(steps, power);
+      const first = mesh.points.length;
+      for (const [distance, halfWidth, halfDepth] of profile) {
+        const center = add(origin, scale(direction, distance));
+        for (const [u, v] of shape) {
+          mesh.points.push(add(center, add(scale(widthAxis, u*halfWidth), scale(thickAxis, v*halfDepth))));
+        }
+      }
+      for (let r = 0; r < profile.length - 1; r++) {
+        const start = first + r * steps;
+        for (let j = 0; j < steps; j++) {
+          const next = (j + 1) % steps;
+          mesh.faces.push({indices:[start+j, start+j+steps, start+next+steps, start+next], color});
+        }
+      }
+      const bottom = Array.from({length:steps}, (_, j) => first+j);
+      const offset = (profile.length-1)*steps;
+      mesh.faces.push({indices:bottom, color}, {indices:bottom.map(i=>i+offset).reverse(), color});
+    }
+
+    function makePalm() {
+      const mesh = {points:[], faces:[]};
+      const up = [0,1,0], right = [1,0,0];
+      addLoft(mesh, [0,-1.5,0], up, right, [
+        [0,.58,.32],[.17,.68,.37],[.55,.92,.42],[1.1,1.13,.45],
+        [1.75,1.17,.40],[2.14,1.13,.32],[2.42,.95,.25],[2.50,.80,.14]
+      ], palmColor, .68, 20);
+      addLoft(mesh, [0,-1.85,0], up, right, [
+        [0,.62,.33],[.07,.73,.42],[.39,.77,.44],[.47,.70,.38]
+      ], cuffColor, .7, 18);
+      addLoft(mesh, [0,-1.62,0], up, right, [[0,.75,.435],[.055,.759,.44]], copper, .7, 18);
+      // 两块隆起的掌垫让掌心与手背从侧面也能区分。
+      addLoft(mesh, [-.42,-.96,.405], [-.24,.9708,0], [.9708,.24,0], [
+        [0,.10,.06],[.18,.24,.12],[.6,.33,.17],[1.00,.23,.13],[1.19,.06,.04]
+      ], shell);
+      addLoft(mesh, [.34,-.92,.405], [.22,.9755,0], [.9755,-.22,0], [
+        [0,.08,.045],[.19,.19,.11],[.55,.24,.13],[.94,.15,.09],[1.06,.05,.04]
+      ], palmColor);
+      return mesh;
+    }
+
+    const fingers = [
+      {name:"拇指", base:[-.81,-.58,.17], lengths:[.94,.76,.55], width:.28},
+      {name:"食指", base:[-.82,.84,.03], lengths:[.94,.63,.48], width:.236, spread:-9},
+      {name:"中指", base:[-.28,.95,.02], lengths:[1.03,.73,.51], width:.246, spread:-2},
+      {name:"无名指", base:[.28,.91,.015], lengths:[.96,.66,.47], width:.228, spread:5},
+      {name:"小指", base:[.82,.72,.005], lengths:[.75,.51,.39], width:.199, spread:13}
+    ];
+    const palmMesh = makePalm();
+    const bendAngles = [77, 96, 57];
+    const thumbSpread = [-55,-36,-25], thumbSweep = [37,98,130];
+    const thumbPitch = [10,8,2], thumbCurl = [48,25,-27];
+
+    function makeHand(pose) {
+      const mesh = {points:palmMesh.points.slice(), faces:palmMesh.faces.slice()};
+      fingers.forEach((finger, index) => {
+        const bend = pose[index] / 100;
+        let base = finger.base;
+        let angle = 0;
+        finger.lengths.forEach((length, joint) => {
+          // 四指依次累计掌指、近端、远端关节角。拇指单独做外展与对掌。
+          let spread;
+          if (index === 0) {
+            spread = (thumbSpread[joint] + thumbSweep[joint] * bend) * DEG;
+            angle = (thumbPitch[joint] + thumbCurl[joint] * bend) * DEG;
+          } else {
+            spread = finger.spread * (1 - .68*bend) * DEG;
+            angle += bendAngles[joint] * bend * DEG;
+          }
+          const direction = [Math.sin(spread)*Math.cos(angle), Math.cos(spread)*Math.cos(angle), Math.sin(angle)];
+          const widthAxis = [Math.cos(spread), -Math.sin(spread), 0];
+          const w = finger.width * [1,.88,.77][joint];
+          const thick = w * .86;
+          // 关节轴保留深色小间隙，浅色外壳沿当前骨段延伸。
+          addLoft(mesh, base, direction, widthAxis, [
+            [-.50*w,.62*w,.60*thick],[0,.87*w,.88*thick],[.46*w,.75*w,.74*thick]
+          ], jointColor, 1, 10);
+          addLoft(mesh, base, direction, widthAxis, [
+            [.045*length,.73*w,.75*thick],[.14*length,w,thick],
+            [.66*length,.91*w,.90*thick],[.87*length,.81*w,.82*thick],
+            [.98*length, (joint === 2 ? .35 : .66)*w, (joint === 2 ? .33 : .65)*thick]
+          ], index===0 && joint===0 ? palmColor : shell);
+          base = add(base, scale(direction,length));
+        });
+      });
+      return mesh;
+    }
+
+    const canvas = document.getElementById("hand");
+    const ctx = canvas.getContext("2d");
+    const initialView = {yaw:.43, pitch:.10};
+    const view = {...initialView};
+    const light = unit([-.48,.70,.74]);
+    const cameraDistance = 13;
+    let mesh;
+
+    function renderHand() {
+      const {width, height} = canvas.getBoundingClientRect();
+      if (!width || !height) return;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const pixelsX = Math.round(width*ratio), pixelsY = Math.round(height*ratio);
+      if (canvas.width !== pixelsX || canvas.height !== pixelsY) {
+        canvas.width = pixelsX;
+        canvas.height = pixelsY;
+      }
+      ctx.setTransform(ratio,0,0,ratio,0,0);
+      ctx.clearRect(0,0,width,height);
+      const zoom = Math.min(width/5.6,height/5.75);
+      const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw);
+      const cx = Math.cos(view.pitch), sx = Math.sin(view.pitch);
+      const viewPoints = mesh.points.map(([x, y, z]) => {
+        y -= .68; z -= .32;
+        const rotatedZ = -sy*x + cy*z;
+        return [cy*x + sy*z, cx*y - sx*rotatedZ, sx*y + cx*rotatedZ];
+      });
+      const projected = viewPoints.map(([x,y,z]) => {
+        const k = zoom * cameraDistance / (cameraDistance-z);
+        return [width/2 + x*k, height/2 - y*k];
+      });
+      const visible = [];
+      for (const face of mesh.faces) {
+        const ids = face.indices;
+        const a = viewPoints[ids[0]];
+        const normal = unit(cross(sub(viewPoints[ids[1]],a), sub(viewPoints[ids[2]],a)));
+        if (dot(normal, [-a[0],-a[1],cameraDistance-a[2]]) <= 0) continue;
+        let depth = 0;
+        for (const id of ids) depth += viewPoints[id][2];
+        visible.push({face, normal, depth:depth / ids.length});
+      }
+      visible.sort((a,b) => a.depth-b.depth);
+      ctx.lineWidth = .5;
+      ctx.lineJoin = "round";
+      for (const {face,normal} of visible) {
+        const brightness = .63 + .43*Math.max(0,dot(normal,light)) + .07*Math.max(0,normal[2]);
+        const color = face.color.map(c => Math.min(255,Math.round(c*brightness)));
+        ctx.fillStyle = ctx.strokeStyle = "rgb(" + color.join(",") + ")";
+        ctx.beginPath();
+        face.indices.forEach((id, i) => {
+          const [x,y] = projected[id];
+          if (i===0) ctx.moveTo(x,y);
+          else ctx.lineTo(x,y);
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    let pointer = null;
+    canvas.addEventListener("pointerdown", e => {
+      if (pointer || e.button !== 0) return;
+      pointer = {id:e.pointerId, x:e.clientX, y:e.clientY};
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener("pointermove", e => {
+      if (!pointer || pointer.id !== e.pointerId) return;
+      view.yaw += (e.clientX-pointer.x)*.012;
+      view.pitch = clamp(view.pitch+(e.clientY-pointer.y)*.009,-1.3,1.3);
+      pointer.x=e.clientX;
+      pointer.y=e.clientY;
+      requestDraw();
+    });
+    canvas.addEventListener("lostpointercapture", () => { pointer=null; });
+    canvas.addEventListener("keydown", e => {
+      const changes = {ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,-.12],ArrowDown:[0,.12]};
+      const delta = changes[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      view.yaw += delta[0];
+      view.pitch = clamp(view.pitch+delta[1],-1.3,1.3);
+      requestDraw();
+    });
+    document.getElementById("reset-view").addEventListener("click", () => {
+      Object.assign(view,initialView);
+      requestDraw();
+    });
+
+    // 所有输入共用此顺序：拇指、食指、中指、无名指、小指，单位为百分比。
+    const controls = (handOnly ? [] : fingers).map((finger,i) => {
+      const row = document.createElement("div");
+      row.className = "channel";
+      const id = "bend-" + i;
+      row.innerHTML = '<label for="' + id + '">' + finger.name + '</label>'
+        + '<input type="range" min="0" max="100" value="0" id="' + id + '">'
+        + '<output for="' + id + '">0%</output>';
+      document.getElementById("channels").appendChild(row);
+      const input = row.querySelector("input");
+      input.addEventListener("input", () => {
+        const next = pose.slice();
+        next[i] = Number(input.value);
+        setHandPose(next);
+      });
+      return {input, output:row.querySelector("output")};
+    });
+    const patterns = Array.from(document.querySelectorAll("[data-pattern]"));
+    const presets = Array.from(document.querySelectorAll("[data-pose]"));
+    const toggle = document.getElementById("toggle");
+    const status = document.getElementById("state");
+    const clipData = document.getElementById("recorded-clip");
+    const recording = clipData ? JSON.parse(clipData.textContent) : null;
+    const position = document.getElementById("record-position");
+    let replayIndex = 0, replayStartMs = 0, pausedAtMs = 0;
+    let pose = [0,0,0,0,0];
+    let pattern = "cycle";
+    let mode = handOnly ? "manual" : (matchMedia("(prefers-reduced-motion: reduce)").matches ? "paused" : "playing");
+    let elapsed = 0, lastSample = null, pendingFrame = 0, dirty = true;
+
+    function updateControls() {
+      if (recording) {
+        status.textContent = {ready:"已就绪", playing:"回放中", paused:"已暂停", finished:"回放结束", manual:"手动控制"}[mode];
+        toggle.textContent = {ready:"播放录制", playing:"暂停", paused:"继续", finished:"重新播放", manual:"播放录制"}[mode];
+        return;
+      }
+      status.textContent = {playing:"播放中",paused:"已暂停",manual:"手动控制"}[mode];
+      toggle.textContent = {playing:"暂停",paused:"继续",manual:"播放模拟"}[mode];
+      patterns.forEach(btn => btn.setAttribute("aria-pressed", mode!=="manual" && btn.dataset.pattern===pattern));
+      presets.forEach(btn => btn.setAttribute("aria-pressed", mode==="manual" && pose.every(v=>v===Number(btn.dataset.pose))));
+    }
+
+    // 后续接收真实数据时也可调用 setHandPose([0, 80, 20, 0, 0])，自动接管模拟动画。
+    function setHandPose(values, fromSimulator=false) {
+      if (!Array.isArray(values) || values.length!==5 || !values.every(Number.isFinite)) {
+        throw new TypeError("需要五个有限数值，顺序为拇指到小指");
+      }
+      const next = values.map(v => Math.round(clamp(v,0,100)));
+      const changed = !mesh || next.some((v,i) => v!==pose[i]);
+      if (changed) {
+        pose = next;
+        mesh = makeHand(pose);
+        controls.forEach(({input,output},i) => {
+          input.value = pose[i];
+          output.textContent = pose[i]+"%";
+        });
+        dirty = true;
+      }
+      if (!fromSimulator) {
+        // 沟通板已按显示器刷新率选好当前帧，在同一轮绘制中同步手势和表格。
+        if (handOnly) {
+          if (changed) { renderHand(); dirty = false; }
+          return;
+        }
+        mode = "manual";
+        lastSample = null;
+        updateControls();
+        requestDraw();
+      }
+    }
+
+    function smooth(x) {
+      const t = clamp(x,0,1);
+      return t*t*(3-2*t);
+    }
+    function samplePose(seconds) {
+      if (pattern==="wave") {
+        const slot = (seconds%8)/1.6;
+        return fingers.map((_,i) => {
+          const phase = slot-i;
+          return 100*smooth(phase/.36)*(1-smooth((phase-.56)/.4));
+        });
+      }
+      const phase = (seconds%6)/6;
+      return fingers.map((_,i) => {
+        const delay = [.055,.02,.01,0,0][i];
+        return 100*smooth((phase-.10-delay)/.27)*(1-smooth((phase-.58-delay)/.27));
+      });
+    }
+
+    function requestDraw() {
+      dirty = true;
+      if (!pendingFrame) pendingFrame = requestAnimationFrame(frame);
+    }
+    function showRecordedFrame(elapsedMs) {
+      const frames = recording.frames;
+      // 每次绘制取当前时刻最新的姿态，显示器刷新较慢时也能保持原时序。
+      while (replayIndex + 1 < frames.length && frames[replayIndex + 1].at_us <= elapsedMs * 1000) {
+        replayIndex++;
+      }
+      const current = frames[replayIndex];
+      setHandPose(current.fingers, true);
+      position.textContent = "序号 " + current.seq + " · 共 " + frames.length + " 帧";
+    }
+    function frame(now) {
+      pendingFrame = 0;
+      if (recording && mode==="playing") {
+        showRecordedFrame(now - replayStartMs);
+        if (replayIndex === recording.frames.length - 1) {
+          mode = "finished";
+          updateControls();
+        }
+      } else if (mode==="playing" && (lastSample===null || now-lastSample >= 24)) {
+        if (lastSample!==null) elapsed += (now-lastSample)/1000;
+        lastSample = now;
+        setHandPose(samplePose(elapsed),true);
+      }
+      if (dirty) {
+        renderHand();
+        dirty = false;
+      }
+      if (mode==="playing" && !document.hidden) pendingFrame = requestAnimationFrame(frame);
+    }
+    patterns.forEach(btn => btn.addEventListener("click", () => {
+      pattern = btn.dataset.pattern;
+      elapsed = 0;
+      lastSample = null;
+      mode = "playing";
+      updateControls();
+      requestDraw();
+    }));
+    presets.forEach(btn => btn.addEventListener("click", () => setHandPose(Array(5).fill(Number(btn.dataset.pose)))));
+    toggle.addEventListener("click", () => {
+      if (recording) {
+        if (mode === "playing") {
+          pausedAtMs = performance.now() - replayStartMs;
+          showRecordedFrame(pausedAtMs);
+          mode = replayIndex === recording.frames.length - 1 ? "finished" : "paused";
+        } else {
+          if (mode !== "paused") {
+            replayIndex = 0;
+            pausedAtMs = 0;
+            showRecordedFrame(0);
+          }
+          replayStartMs = performance.now() - pausedAtMs;
+          mode = "playing";
+        }
+      } else {
+        if (mode==="manual") elapsed = 0;
+        mode = mode==="playing" ? "paused" : "playing";
+      }
+      lastSample = null;
+      updateControls();
+      requestDraw();
+    });
+    document.addEventListener("visibilitychange", () => {
+      lastSample = null;
+      if (!document.hidden) requestDraw();
+    });
+    if (window.ResizeObserver) new ResizeObserver(requestDraw).observe(canvas.parentElement);
+    window.addEventListener("resize", requestDraw);
+    if (recording) {
+      mode = "ready";
+      document.getElementById("source-label").textContent =
+        "录制回放（" + (recording.source === "sim" ? "模拟" : recording.source) + "）";
+      document.querySelector(".panel").setAttribute("aria-label", "录制回放控制");
+      document.querySelector(".panel h2").textContent = "录制回放";
+      document.querySelector(".playback").hidden = true;
+      presets.forEach(button => { button.hidden = true; });
+      controls.forEach(({input}) => { input.disabled = true; });
+      document.querySelector(".channels-note").textContent = "按录制时间显示五指弯曲量。0% 为伸直，100% 为完全弯曲。";
+      position.hidden = false;
+      showRecordedFrame(0);
+    } else {
+      setHandPose(pose,true);
+    }
+    updateControls();
+    requestDraw();
+  </script>
+</body>
+</html>

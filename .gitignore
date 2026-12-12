@@ -1,0 +1,56 @@
+# 本地凭据和设备配置
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.pfx
+*.p12
+*.ppk
+id_rsa*
+id_ed25519*
+ethernet-before.json
+
+# 消息、回执、手势录制与数据库备份
+*.sqlite*
+*.db
+*.db-*
+*.bak
+backups/
+
+# 本地测试、安装和诊断输出
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.qa-*
+.dialog-test-*/
+.deploy-*
+.clock-check-*
+.network-*
+.nat-status.json
+*.log
+*.deb
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.so.*
+glove_timer
+glove_frame
+glove_record
+
+# 编辑器和课程材料
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+/AGENTS.md
+/选题申请表*.docx
+~$*
