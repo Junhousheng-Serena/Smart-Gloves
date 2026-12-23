@@ -54,3 +54,16 @@ Thumbs.db
 /AGENTS.md
 /选题申请表*.docx
 ~$*
+
+# STM32CubeMX 本地状态、Keil 用户设置及构建输出
+/firmware/stm32h750/.mxproject
+/firmware/stm32h750/MDK-ARM/magnetic/
+/firmware/stm32h750/MDK-ARM/DebugConfig/
+/firmware/stm32h750/MDK-ARM/RTE/_magnetic/RTE_Components.h
+/firmware/stm32h750/MDK-ARM/*.uvguix.*
+/firmware/stm32h750/MDK-ARM/*.uvoptx
+/firmware/stm32h750/MDK-ARM/*.lst
+/firmware/stm32h750/MDK-ARM/*.map
+/firmware/stm32h750/MDK-ARM/*.scvd
+/firmware/stm32h750/*.jsonl
+/firmware/stm32h750/test_ads131m08

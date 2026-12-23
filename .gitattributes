@@ -9,3 +9,6 @@
 *.js text eol=lf
 *.css text eol=lf
 *.html text eol=lf
+firmware/stm32h750/Drivers/** linguist-vendored
+firmware/stm32h750/MDK-ARM/*.uvprojx text eol=crlf
+firmware/stm32h750/*.ioc text eol=crlf
